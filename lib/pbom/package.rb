@@ -7,7 +7,7 @@ module Pbom
     attr_reader :name, :version, :purl, :details
     attr_accessor :ref_name
 
-    def initialize(purl)
+    def initialize(purl, citation_cache: {})
       @purl = purl
       parse_purl = PackageURL.parse(purl)
       @type = parse_purl.type
@@ -18,6 +18,7 @@ module Pbom
       @subpath = parse_purl.subpath
       @details = {}
       @citation = nil
+      @citation_cache = citation_cache
       @ref_name = nil
       fetch_details
     end
@@ -87,14 +88,19 @@ module Pbom
         
         path = @details['repo_metadata']['metadata']['files']['citation']
         return unless path.end_with?('.cff')
-        puts "Downloading #{path} from #{@details['repo_metadata']['full_name']}..."
         branch = @details['repo_metadata']['default_branch'] || 'master' 
         
         url = "https://raw.githubusercontent.com/#{@details['repo_metadata']['full_name']}/#{branch}/#{path}"
 
+        if @citation_cache.key?(url)
+          @citation = @citation_cache[url]
+          return
+        end
+
+        puts "Downloading #{path} from #{@details['repo_metadata']['full_name']}..."
         response = Faraday.get(url)
         if response.status == 200
-          @citation = response.body
+          @citation = @citation_cache[url] = response.body
         end
       end
     end
