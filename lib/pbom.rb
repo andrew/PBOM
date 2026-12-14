@@ -35,12 +35,13 @@ module Pbom
     end
 
     def load_purls
+      citation_cache = {}
       load_sbom['packages'].map do |artifact|
         next if artifact.nil? || artifact['externalRefs'].nil?
         purl = artifact['externalRefs'].find { |ref| ref['referenceType'] == 'purl' }&.fetch('referenceLocator', nil)
         if purl
           next if @packages.any? { |pkg| pkg.matches?(purl) }
-          @packages << Package.new(purl) 
+          @packages << Package.new(purl, citation_cache: citation_cache)
         end
       end
     end
