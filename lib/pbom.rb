@@ -3,6 +3,8 @@
 require_relative "pbom/version"
 require_relative "pbom/package"
 require 'json'
+require 'tmpdir'
+require 'uri'
 
 module Pbom
   class Error < StandardError; end
@@ -10,8 +12,11 @@ module Pbom
   class Generator
     attr_reader :input_path, :output_path, :packages
 
-    def initialize(input_path: '.', output_path: '.')
-      @input_path = input_path
+    def initialize(input_path: nil, output_path: '.', url: nil)
+      raise Error, "Use either --input or --url, not both" if input_path && url
+
+      @url = url
+      @input_path = input_path || '.'
       @output_path = output_path
       @packages = []
     end
@@ -47,7 +52,19 @@ module Pbom
     end
 
     def generate_sbom
-      `syft scan #{input_path} -o spdx-json=#{output_path}/sbom.json > /dev/null 2>&1`
+      return scan(input_path) unless @url
+
+      uri = URI.parse(@url)
+      raise Error, "Expected an HTTPS Git URL" unless uri.is_a?(URI::HTTPS) && uri.host
+
+      Dir.mktmpdir("pbom-") do |checkout|
+        cloned = system("git", "clone", "--quiet", "--depth", "1", "--", @url, checkout)
+        raise Error, "Could not clone the repository" unless cloned
+
+        scan(checkout)
+      end
+    rescue URI::InvalidURIError
+      raise Error, "Expected an HTTPS Git URL"
     end
 
     def load_sbom
@@ -66,6 +83,14 @@ module Pbom
 
     def generate_cite_list
       packages.map(&:to_cite).join(", ")
+    end
+
+    private
+
+    def scan(path)
+      output = "spdx-json=#{File.join(output_path, 'sbom.json')}"
+      scanned = system("syft", "scan", path.to_s, "-o", output, out: File::NULL, err: File::NULL)
+      raise Error, "Syft scan failed" unless scanned
     end
   end
 end

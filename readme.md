@@ -24,6 +24,16 @@ gem install pbom
 pbom generate --input /path/to/code --output /path/to/output
 ```
 
+To scan a Git repository over HTTPS, use `--url` instead of `--input`:
+
+```bash
+pbom generate --url https://github.com/andrew/PBOM.git --output /path/to/output
+```
+
+This requires Git. PBOM makes a shallow clone of the default branch, scans it
+with Syft, and removes the temporary checkout. The generated files stay in the
+output directory.
+
 ## Development
 
 After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
